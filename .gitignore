@@ -1,0 +1,45 @@
+# Ignore Python virtual environment
+venv_coconut_py311/
+ENV/
+env/
+.venv/
+*.pyc
+__pycache__/
+
+# Ignore model files (can be large)
+*.h5
+*.hdf5
+*.ckpt
+*.pb
+
+# Ignore test images or other local media
+pic*.jpeg
+*.jpg
+*.png
+
+# Ignore dataset (if it’s large or shouldn't be versioned)
+dataset/
+
+# Ignore evaluation outputs or logs
+*.log
+*.csv
+
+# Ignore Jupyter Notebook checkpoints (if any)
+.ipynb_checkpoints/
+
+# macOS system files
+.DS_Store
+
+# Python compiled files
+*.pyo
+*.pyd
+*.pyc
+
+# VSCode settings
+.vscode/
+
+# PyCharm settings
+.idea/
+
+# Ignore __pycache__ folders (redundant entry for safety)
+**/__pycache__/

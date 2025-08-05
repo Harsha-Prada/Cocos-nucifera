@@ -1,0 +1,106 @@
+import tensorflow as tf
+import numpy as np
+import os
+import random
+
+from tensorflow.keras.preprocessing.image import ImageDataGenerator
+from tensorflow.keras.applications import EfficientNetB1
+from tensorflow.keras.layers import Input, Dense, GlobalAveragePooling2D, Dropout
+from tensorflow.keras.models import Model
+from tensorflow.keras.callbacks import EarlyStopping, ModelCheckpoint
+from sklearn.utils.class_weight import compute_class_weight
+from tensorflow.keras.losses import CategoricalCrossentropy
+
+# Set seeds for reproducibility
+SEED = 42
+tf.random.set_seed(SEED)
+np.random.seed(SEED)
+random.seed(SEED)
+
+# Parameters
+IMG_HEIGHT = 240
+IMG_WIDTH = 240
+BATCH_SIZE = 32
+EPOCHS = 30
+DATA_DIR = "dataset/train"  # Adjust this if your dataset path is different
+MODEL_SAVE_PATH = "coconut_modelB1.h5"
+
+# Data generators with augmentation
+train_datagen = ImageDataGenerator(
+    rescale=1./255,
+    rotation_range=20,
+    zoom_range=0.2,
+    horizontal_flip=True,
+    validation_split=0.2
+)
+
+train_generator = train_datagen.flow_from_directory(
+    DATA_DIR,
+    target_size=(IMG_HEIGHT, IMG_WIDTH),
+    batch_size=BATCH_SIZE,
+    class_mode='categorical',
+    subset='training',
+    shuffle=True,
+    seed=SEED
+)
+
+val_generator = train_datagen.flow_from_directory(
+    DATA_DIR,
+    target_size=(IMG_HEIGHT, IMG_WIDTH),
+    batch_size=BATCH_SIZE,
+    class_mode='categorical',
+    subset='validation',
+    shuffle=False,
+    seed=SEED
+)
+
+# Get number of classes
+NUM_CLASSES = train_generator.num_classes
+
+# Compute class weights
+class_weights = compute_class_weight(
+    class_weight='balanced',
+    classes=np.arange(NUM_CLASSES),
+    y=train_generator.classes
+)
+class_weights = dict(enumerate(class_weights))
+
+# Base model: EfficientNetB2
+base_model = EfficientNetB1(
+    include_top=False,
+    weights='imagenet',
+    input_tensor=Input(shape=(IMG_HEIGHT, IMG_WIDTH, 3))
+)
+base_model.trainable = False  # Freeze base model initially
+
+# Build model
+x = base_model.output
+x = GlobalAveragePooling2D()(x)
+x = Dropout(0.3)(x)
+output = Dense(NUM_CLASSES, activation='softmax')(x)
+
+model = Model(inputs=base_model.input, outputs=output)
+
+# Compile model
+loss_fn = CategoricalCrossentropy(label_smoothing=0.1)
+model.compile(optimizer='adam', loss=loss_fn, metrics=['accuracy'])
+
+# Callbacks
+checkpoint = ModelCheckpoint(MODEL_SAVE_PATH, monitor='val_accuracy', save_best_only=True, mode='max')
+early_stop = EarlyStopping(monitor='val_accuracy', patience=5, restore_best_weights=True)
+
+# Train
+history = model.fit(
+    train_generator,
+    epochs=EPOCHS,
+    validation_data=val_generator,
+    class_weight=class_weights,
+    callbacks=[checkpoint, early_stop]
+)
+
+# Print final metrics
+val_loss, val_accuracy = model.evaluate(val_generator)
+model.save("coconut_modelB1.h5")
+print(f"Final Validation Accuracy: {val_accuracy * 100:.2f}%")
+print(f"Validation Loss: {val_loss:.4f}")
+print("Trained w EfficientNetB1")
